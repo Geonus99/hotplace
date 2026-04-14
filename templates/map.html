@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>핫플레이스 지도</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css"/>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css"/>
+    <style>
+        body { margin: 0; }
+        #map { width: 100vw; height: 100vh; }
+        #controls {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            z-index: 1000;
+            background: white;
+            padding: 10px;
+            border-radius: 8px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+        }
+        #controls label { display: block; margin: 4px 0; cursor: pointer; }
+    </style>
+</head>
+<body>
+<div id="map"></div>
+<div id="controls">
+    <label><input type="checkbox" id="toggle-festival" checked> 🔴 축제</label>
+    <label><input type="checkbox" id="toggle-tourist" checked> 🔵 관광지</label>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
+<script>
+    const map = L.map('map').setView([36.5, 127.5], 7);
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap'
+    }).addTo(map);
+
+    const festivalCluster = L.markerClusterGroup();
+    const touristCluster = L.markerClusterGroup();
+
+    // 축제 마커
+    fetch('/api/festivals')
+        .then(res => res.json())
+        .then(data => {
+            data.forEach(item => {
+                if (item.lat && item.lng) {
+                    const marker = L.marker([item.lat, item.lng], {
+                        icon: L.divIcon({className: '', html: '🔴', iconSize: [20, 20]})
+                    }).bindPopup(`
+                        <b>${item.title}</b><br>
+                        ${item.addr}<br>
+                        ${item.start_date} ~ ${item.end_date}
+                        ${item.image_url ? `<br><img src="${item.image_url}" width="150">` : ''}
+                    `);
+                    festivalCluster.addLayer(marker);
+                }
+            });
+            map.addLayer(festivalCluster);
+        });
+
+    // 관광지 마커
+    fetch('/api/tourists')
+        .then(res => res.json())
+        .then(data => {
+            data.forEach(item => {
+                if (item.lat && item.lng) {
+                    const marker = L.marker([item.lat, item.lng], {
+                        icon: L.divIcon({className: '', html: '🔵', iconSize: [20, 20]})
+                    }).bindPopup(`
+                        <b>${item.title}</b><br>
+                        ${item.addr}
+                        ${item.image_url ? `<br><img src="${item.image_url}" width="150">` : ''}
+                    `);
+                    touristCluster.addLayer(marker);
+                }
+            });
+            map.addLayer(touristCluster);
+        });
+
+    // 토글
+    document.getElementById('toggle-festival').addEventListener('change', e => {
+        e.target.checked ? map.addLayer(festivalCluster) : map.removeLayer(festivalCluster);
+    });
+    document.getElementById('toggle-tourist').addEventListener('change', e => {
+        e.target.checked ? map.addLayer(touristCluster) : map.removeLayer(touristCluster);
+    });
+</script>
+</body>
+</html>
